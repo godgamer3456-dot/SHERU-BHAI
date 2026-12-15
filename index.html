@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lion Run – 3D Forest Runner</title>
+<meta name="claude:search" content="A 3D endless runner game in the style of Temple Run. A small boy runs through a forest while a lion chases him. Dodge logs, rocks and low branches, switch lanes, jump, slide and collect golden fruit. Playable with keyboard or swipes.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&display=swap">
+<style>
+:root{--ink:#2a1a0e;--panel:#fff4dc;--accent:#e8702a;--hud:#fff4dc;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--ink:#f5e6c8;--panel:#2b1d12;--accent:#ff8a3d;--hud:#fff4dc}}
+:root[data-theme="dark"]{--ink:#f5e6c8;--panel:#2b1d12;--accent:#ff8a3d;--hud:#fff4dc}
+html,body{height:100%;margin:0;background:#bcd9a0;overflow:hidden;font-family:'Lilita One',system-ui,sans-serif;touch-action:none;-webkit-user-select:none;user-select:none}
+#stage{position:relative;width:100%;height:100%}
+canvas{display:block;width:100%;height:100%}
+#hud{position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:flex-start;color:var(--hud);text-shadow:0 2px 0 rgba(0,0,0,.45);font-size:26px;pointer-events:none}
+#meter{width:min(46vw,220px);font-size:15px}
+#bar{height:14px;border-radius:8px;background:rgba(0,0,0,.35);overflow:hidden;margin-top:4px}
+#fill{height:100%;width:0;background:#6bd35b;transition:background .2s}
+#ov{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(90deg,rgba(20,30,10,.72),rgba(20,30,10,.08) 78%);padding:16px}
+#card{background:var(--panel);color:var(--ink);border-radius:20px;padding:26px 28px;max-width:360px;text-align:center;box-shadow:0 10px 0 rgba(0,0,0,.25)}
+#card h1{margin:0 0 6px;font-size:60px;line-height:1;font-weight:400;color:var(--accent);text-shadow:0 3px 0 rgba(0,0,0,.18)}
+#card p{margin:6px 0;font-size:18px;line-height:1.35}
+button{margin-top:14px;font:inherit;font-size:24px;background:var(--accent);color:#fff;border:0;border-radius:14px;padding:10px 30px;cursor:pointer;box-shadow:0 5px 0 rgba(0,0,0,.25)}
+button:active{transform:translateY(3px);box-shadow:0 2px 0 rgba(0,0,0,.25)}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.wide{display:block;width:100%}
+@media (min-width:760px){#ov{justify-content:flex-start;padding-left:6vw}}
+#chips{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:10px 0}
+#chips span{background:rgba(128,100,60,.2);border-radius:12px;padding:4px 12px;font-size:16px}
+.ovl{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(20,30,10,.45);padding:16px}
+#store,#pz{background:var(--panel);color:var(--ink);border-radius:20px;padding:22px 24px;text-align:center;box-shadow:0 10px 0 rgba(0,0,0,.25)}
+#store{width:min(420px,100%);max-height:86%;overflow:auto}#pz{width:min(300px,100%)}
+#store h2,#pz h2{margin:0 0 6px;font-size:36px;font-weight:400;color:var(--accent)}
+.row{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:2px dashed rgba(128,100,60,.4);text-align:left}
+.row b{font-weight:400;font-size:18px}.row small{display:block;font-size:13px;opacity:.8}
+.sw{width:34px;height:34px;border-radius:50%;flex:none;border:3px solid var(--ink)}
+.row button{margin:0 0 0 auto;font-size:16px;padding:6px 14px;white-space:nowrap}
+button:disabled{opacity:.45;cursor:default}
+.tabs{display:flex;gap:8px;margin-bottom:6px}.tabs button{flex:1;margin:6px 0 0;font-size:18px;opacity:.55}.tabs button.on{opacity:1}
+#pb{position:absolute;top:12px;left:50%;transform:translateX(-50%);margin:0;font-size:18px;padding:6px 18px;display:none}
+#pw{position:absolute;bottom:14px;left:8px;right:8px;display:none;justify-content:center;gap:8px;flex-wrap:wrap}
+#pw button{margin:0;font-size:15px;padding:8px 12px;background:#2f6f4f}
+#go{font-size:30px;padding:14px 30px}
+#card{max-height:92%;overflow:auto;animation:lobbyin .6s ease-out}
+@keyframes lobbyin{from{opacity:0;transform:translateX(-32px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){#card{animation:none}}
+#top{position:absolute;top:12px;left:0;right:0;display:flex;justify-content:center;pointer-events:none}
+#top #chips{margin:0}
+#top #chips span{background:rgba(0,0,0,.45);color:#fff4dc;font-size:18px;padding:6px 16px;text-shadow:0 1px 0 rgba(0,0,0,.5)}
+#bk{opacity:.85}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="hud">
+    <div><div id="score">0 m</div><div id="fruit" style="font-size:18px">Fruit 0</div></div>
+    <div id="meter">Lion danger<div id="bar"><div id="fill"></div></div></div>
+  </div>
+  <button id="pb">Pause</button><div id="pw"><button id="p1"></button><button id="p2"></button><button id="p3"></button></div>
+  <div id="sv" class="ovl"><div id="store"></div></div>
+  <div id="pzv" class="ovl"><div id="pz"><h2>Paused</h2><button id="rs" class="wide">Resume</button><button id="qm" class="wide">Main menu</button></div></div>
+  <div id="ov"><div id="top"><div id="chips"></div></div><div id="card">
+    <h1 id="t">Lion Run</h1>
+    <p id="m">Sheru Bhai, the lion lawyer in a black court suit, is chasing the boy. Run!</p>
+    <p id="how" style="font-size:15px;display:none"><b>Rule:</b> hit one obstacle and Sheru Bhai rushes close, then goes away. Hit a second one while he is close and he catches you!<br>Left / Right or A / D: change lane<br>Up / W / Space: jump over logs and rocks<br>Down / S: slide under branches<br>On a phone, swipe in any direction.<br>1 / 2 / 3: use powers. P: pause.</p>
+    <button id="go" class="wide">Play</button><button id="sb" class="wide">Store</button><button id="db" class="wide">Daily reward</button><button id="hb" class="wide">How to play</button><button id="xb" class="wide">Exit</button><p id="bk" style="font-size:17px;margin:12px 0 0"></p>
+  </div></div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=id=>document.getElementById(id), stage=$('stage');
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0xbcd9a0);
+scene.fog=new THREE.Fog(0xbcd9a0,25,85);
+const cam=new THREE.PerspectiveCamera(62,1,.1,120);
+const ren=new THREE.WebGLRenderer({antialias:true});
+ren.setPixelRatio(Math.min(devicePixelRatio,2));
+stage.insertBefore(ren.domElement,stage.firstChild);
+function resize(){const w=stage.clientWidth,h=stage.clientHeight;ren.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()}
+addEventListener('resize',resize);resize();
+scene.add(new THREE.HemisphereLight(0xfff2cc,0x4a6b3a,.95));
+const sun=new THREE.DirectionalLight(0xffe2a8,.8);sun.position.set(-5,12,6);scene.add(sun);
+
+const rnd=(a,b)=>a+Math.random()*(b-a);
+function box(w,h,d,c,x,y,z,p){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshLambertMaterial({color:c}));m.position.set(x,y,z);if(p)p.add(m);return m}
+function limb(p,w,h,d,c,x,y,z){const g=new THREE.Group();g.position.set(x,y,z);box(w,h,d,c,0,-h/2,0,g);p.add(g);return g}
+
+// Boy
+const boy=new THREE.Group(), body=new THREE.Group();boy.add(body);scene.add(boy);
+const torso=box(.6,.7,.36,0xe8702a,0,1.15,0,body);box(.42,.42,.42,0xf1c27d,0,1.72,0,body);const hair=box(.46,.14,.46,0x2b1b12,0,1.97,0,body);const hat=box(.5,.16,.5,0xffc21a,0,2.1,0,body),cape=box(.55,.9,.06,0xd62828,0,1.15,.22,body);
+const shield=new THREE.Mesh(new THREE.SphereGeometry(1.3,16,12),new THREE.MeshBasicMaterial({color:0x66ddff,transparent:true,opacity:.3}));shield.position.y=1;shield.visible=false;boy.add(shield);
+box(.07,.07,.02,0x111111,-.1,1.75,-.22,body);box(.07,.07,.02,0x111111,.1,1.75,-.22,body);
+const legs=[limb(body,.22,.75,.24,0x2f4f8f,-.15,.8,0),limb(body,.22,.75,.24,0x2f4f8f,.15,.8,0)];
+const arms=[limb(body,.16,.6,.18,0xf1c27d,-.4,1.45,0),limb(body,.16,.6,.18,0xf1c27d,.4,1.45,0)];
+const sleeves=arms.map(a=>box(.2,.26,.22,0xe8702a,0,-.12,0,a));
+arms.forEach(a=>box(.17,.15,.19,0xf1c27d,0,-.62,0,a));legs.forEach(l=>box(.27,.13,.36,0x4a2c14,0,-.8,-.05,l));
+box(.64,.1,.4,0x5a3a1c,0,.88,0,body);box(.12,.1,.02,0xffc21a,0,.88,-.21,body);
+const pack=box(.42,.55,.22,0x2f8f6a,0,1.2,.29,body);box(.44,.14,.24,0x1f6f4f,0,1.42,.29,body);
+[-.1,.1].forEach(x=>{box(.12,.1,.02,0xffffff,x,1.75,-.215,body);box(.12,.03,.02,0x2b1b12,x,1.85,-.215,body);box(.08,.06,.02,0xf08a8a,x*2.1,1.64,-.215,body);box(.07,.12,.08,0xf1c27d,x*2.35,1.72,0,body)});
+box(.14,.03,.02,0x8a2b2b,0,1.61,-.215,body);box(.06,.06,.05,0xe0a96d,0,1.68,-.23,body);
+const hairParts=[hair,box(.44,.1,.06,0x2b1b12,0,1.88,-.22,body),box(.08,.3,.44,0x2b1b12,-.22,1.82,0,body),box(.08,.3,.44,0x2b1b12,.22,1.82,0,body),box(.46,.34,.1,0x2b1b12,0,1.84,.2,body)];
+const bsh=new THREE.Mesh(new THREE.CircleGeometry(.55,16),new THREE.MeshBasicMaterial({color:0,transparent:true,opacity:.28}));bsh.rotation.x=-Math.PI/2;bsh.position.y=.03;boy.add(bsh);
+
+// Lion (faces -z)
+let lion=new THREE.Group();lion.scale.setScalar(1.15);
+box(1,.85,1.9,0xf7f5f0,0,1.1,0,lion);box(.9,.5,1.5,0xe9ebf0,0,.85,.1,lion);
+[[1.5,1.4,.5,0xbcc6d8,-.75,0],[1.3,1.25,.5,0xd5dbe6,-.95,.15],[1.1,1.1,.45,0xe9edf4,-1.1,-.15]].forEach(([w,h,d,c,z,r])=>{const mm=box(w,h,d,c,0,1.35,z,lion);mm.rotation.z=r});
+box(.85,.75,.75,0xfaf8f4,0,1.35,-1.4,lion);
+box(.42,.3,.32,0xffffff,0,1.2,-1.8,lion);box(.16,.1,.06,0xe89aa0,0,1.3,-1.97,lion);box(.34,.08,.3,0x7a1f2b,0,1.03,-1.78,lion);box(.06,.14,.06,0xffffff,-.13,.97,-1.9,lion);box(.06,.14,.06,0xffffff,.13,.97,-1.9,lion);
+[-.2,.2].forEach(x=>{const e=box(.14,.1,.05,0x66e0ff,x,1.5,-1.76,lion);e.material.emissive.setHex(0x1a90b8);box(.22,.05,.05,0x6b7280,x,1.62,-1.76,lion).rotation.z=x<0?-.35:.35});
+box(.04,.3,.02,0xb02a2a,-.28,1.48,-1.77,lion);
+[-.3,.3].forEach(x=>{box(.22,.24,.1,0xf7f5f0,x,1.84,-1.4,lion);box(.12,.14,.11,0xe89aa0,x,1.84,-1.36,lion)});
+const tail=limb(lion,.12,1.0,.12,0xf7f5f0,0,1.5,.95);box(.3,.3,.3,0xbcc6d8,0,-1.05,0,tail);
+const lsh=new THREE.Mesh(new THREE.CircleGeometry(.7,16),new THREE.MeshBasicMaterial({color:0,transparent:true,opacity:.28}));lsh.scale.set(1.2,2.6,1);lsh.rotation.x=-Math.PI/2;lsh.position.set(0,.03,-.2);lion.add(lsh);
+const oldLegs=[[-.35,-.65],[.35,-.65],[-.35,.65],[.35,.65]].map(([x,z])=>{const lg=limb(lion,.3,.85,.32,0xf7f5f0,x,.9,z);box(.34,.14,.38,0xdcdce2,0,-.85,-.03,lg);box(.26,.05,.08,0x444444,0,-.9,-.22,lg);return lg});
+
+// Sheru Bhai: white lion running like a human in a black court suit (faces -z)
+const H=new THREE.Group();scene.add(H);H.rotation.x=-.12;
+const BL=0x131318,WH=0xf7f5f0;
+box(.9,1.05,.5,BL,0,1.55,0,H);box(.22,.85,.02,0xffffff,0,1.6,-.26,H);box(.09,.55,.02,0x8b1a2b,0,1.5,-.27,H);
+box(.18,.5,.03,BL,-.3,1.7,-.27,H).rotation.z=.25;box(.18,.5,.03,BL,.3,1.7,-.27,H).rotation.z=-.25;
+box(.55,.1,.35,0xffffff,0,2.1,-.02,H);box(.1,.1,.02,0xffc21a,.28,1.85,-.28,H);box(.12,.08,.02,0xffffff,-.3,1.85,-.285,H);
+box(.82,.76,.76,0xfaf8f4,0,2.5,-.05,H);
+[[1.6,1.5,.5,0xbcc6d8,.25,0],[1.4,1.35,.5,0xd5dbe6,.05,.15],[1.2,1.2,.45,0xe9edf4,-.1,-.15]].forEach(([w,h,d,c,z,r])=>{box(w,h,d,c,0,2.5,z,H).rotation.z=r});
+box(.44,.3,.3,0xffffff,0,2.38,-.5,H);box(.16,.1,.06,0xe89aa0,0,2.47,-.66,H);box(.34,.08,.28,0x7a1f2b,0,2.22,-.5,H);
+box(.06,.14,.06,0xffffff,-.13,2.16,-.6,H);box(.06,.14,.06,0xffffff,.13,2.16,-.6,H);
+[-.2,.2].forEach(x=>{const e=box(.15,.11,.05,0x66e0ff,x,2.62,-.44,H);e.material.emissive.setHex(0x1a90b8);box(.24,.05,.05,0x6b7280,x,2.74,-.44,H).rotation.z=x<0?-.35:.35});
+box(.04,.3,.02,0xb02a2a,-.28,2.58,-.44,H);
+[-.32,.32].forEach(x=>{box(.22,.24,.1,WH,x,2.97,-.1,H);box(.12,.14,.11,0xe89aa0,x,2.97,-.14,H)});
+const lLegs=[-.22,.22].map(x=>{const g=limb(H,.34,1,.36,BL,x,1.05,0);box(.36,.16,.5,0x000000,0,-1,-.08,g);return g});
+const lArms=[-.6,.6].map(x=>{const g=limb(H,.26,.95,.28,BL,x,2,0);box(.28,.08,.3,0xffffff,0,-.9,0,g);box(.22,.22,.24,WH,0,-1.02,0,g);return g});
+const tailH=limb(H,.12,.9,.12,WH,0,1.2,.3);box(.28,.28,.28,0xbcc6d8,0,-.95,0,tailH);
+const hsh=new THREE.Mesh(new THREE.CircleGeometry(.6,16),new THREE.MeshBasicMaterial({color:0,transparent:true,opacity:.28}));hsh.scale.set(1.1,1.7,1);hsh.rotation.x=-Math.PI/2;hsh.position.set(0,.03,0);H.add(hsh);
+lion=H;
+// World
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(400,400),new THREE.MeshLambertMaterial({color:0x4f8a3c}));
+floor.rotation.x=-Math.PI/2;floor.position.y=-.02;scene.add(floor);
+const SEG=30,segs=[];
+for(let i=0;i<6;i++){const g=new THREE.Group();box(8,.1,SEG,0x8b6b43,0,0,0,g);
+  for(let k=0;k<4;k++)box(8,.12,1.2,k%2?0x7a5b37:0x9b7a50,0,.01,-SEG/2+3+k*7.5,g);
+  g.position.z=10-i*SEG;scene.add(g);segs.push(g)}
+const trees=[],TR=160;
+for(let i=0;i<44;i++){const g=new THREE.Group(),s=rnd(.9,1.8);
+  const c=[0x2f7a3a,0x3a8c3f,0x24683a][i%3];
+  box(.5,2.4,.5,0x6b4423,0,1.2,0,g);
+  for(let k=0;k<3;k++){const cn=new THREE.Mesh(new THREE.ConeGeometry(1.6-k*.4,2.2,7),new THREE.MeshLambertMaterial({color:c}));cn.position.y=2.8+k*1.3;g.add(cn)}
+  g.scale.setScalar(s);g.position.set((i%2?1:-1)*rnd(5.5,16),0,10-i*(TR/44));scene.add(g);trees.push(g)}
+
+// Game state
+const LANES=[-2.4,0,2.4];
+let state='ready',speed=8,dist=0,fruit=0,lane=1,px=0,py=0,vy=0,slide=0,gap=5.5,hitCool=0,shake=0,spawnD=0,best=0,t=0;
+const MAXGAP=12,obs=[],coins=[];let shieldT=0,magnetT=0,near=0;
+function clearAll(){[...obs,...coins].forEach(o=>scene.remove(o.m));obs.length=0;coins.length=0}
+const logGeo=new THREE.CylinderGeometry(.4,.4,2.1,10).rotateZ(Math.PI/2);
+const logMat=new THREE.MeshLambertMaterial({color:0x7a4a22}),rockMat=new THREE.MeshLambertMaterial({color:0x8d8d86});
+const ringGeo=new THREE.TorusGeometry(.5,.035,6,20),ringMat=new THREE.MeshBasicMaterial({color:0xffd23a,transparent:true,opacity:.75});
+const lam=(c,e)=>new THREE.MeshLambertMaterial({color:c,emissive:e||0});
+function makeFruit(i){const g=new THREE.Group(),ty=i%4;
+ const add=(geo,m,x,y,z)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);g.add(o);return o};
+ const leaf=(x,y,r)=>{add(new THREE.BoxGeometry(.2,.03,.1),lam(0x3fae3f),x,y,0).rotation.z=r};
+ if(ty===0){add(new THREE.SphereGeometry(.3,12,10),lam(0xd62828,0x300000),0,0,0).scale.set(1,.9,1);add(new THREE.CylinderGeometry(.02,.02,.14,5),lam(0x5a3a1c),0,.3,0);leaf(.1,.34,.4)}
+ else if(ty===1){add(new THREE.SphereGeometry(.3,12,10),lam(0xffa51f,0x402000),0,0,0).scale.set(.85,1.1,.8);add(new THREE.SphereGeometry(.14,8,6),lam(0xe8452a),.1,.05,.14);leaf(.08,.36,.5)}
+ else if(ty===2){for(let k=-2;k<=2;k++){const b=add(new THREE.BoxGeometry(.17,.12,.12),lam(Math.abs(k)===2?0x7a5a1c:0xffd93a,0x403000),k*.13,k*k*.035-.1,0);b.rotation.z=-k*.22}}
+ else{add(new THREE.SphereGeometry(.3,12,10),lam(0xff7a12,0x401800),0,0,0);add(new THREE.BoxGeometry(.08,.05,.08),lam(0x2f9a3a),0,.3,0);leaf(.1,.33,.3)}
+ add(ringGeo,ringMat,0,0,0);g.scale.setScalar(1.3);return g}
+function makeLog(){const g=new THREE.Group();g.add(new THREE.Mesh(logGeo,logMat));
+ [-1,1].forEach(s=>{const e=new THREE.Mesh(new THREE.CylinderGeometry(.34,.34,.06,12).rotateZ(Math.PI/2),lam(0xd2a86a));e.position.x=s*1.06;g.add(e);const r=new THREE.Mesh(new THREE.TorusGeometry(.2,.02,4,12).rotateY(Math.PI/2),lam(0x9a6b34));r.position.x=s*1.1;g.add(r)});
+ box(.9,.12,.4,0x4c8a3a,-.3,.37,0,g);box(.05,.2,.05,0xf1e6cf,.5,.45,.1,g);
+ const cap=new THREE.Mesh(new THREE.SphereGeometry(.14,8,6,0,Math.PI*2,0,Math.PI/2),lam(0xd62828));cap.position.set(.5,.55,.1);g.add(cap);return g}
+function makeRock(){const g=new THREE.Group(),m=(r,c,x,y,z,sx,sy,sz)=>{const o=new THREE.Mesh(new THREE.DodecahedronGeometry(r),lam(c));o.position.set(x,y,z);o.scale.set(sx||1,sy||1,sz||1);g.add(o)};
+ m(.85,0x8d8d86,0,0,0,1.15,.9,1);m(.5,0x77777a,.6,-.2,.3);m(.45,0x4c8a3a,-.1,.68,0,1.3,.35,1.2);m(.3,0xa5a59c,-.7,-.25,.4);return g}
+function makeArch(){const g=new THREE.Group(),bk=lam(0x5a3a1c),lf=lam(0x3fae3f);
+ [-1,1].forEach(s=>{const p=new THREE.Mesh(new THREE.CylinderGeometry(.14,.2,1.8,8),bk);p.position.set(s,.9,0);g.add(p);const r=new THREE.Mesh(new THREE.ConeGeometry(.3,.3,6),bk);r.position.set(s,.1,0);g.add(r)});
+ const bar=new THREE.Mesh(new THREE.CylinderGeometry(.17,.17,2.5,8).rotateZ(Math.PI/2),bk);bar.position.y=1.55;g.add(bar);
+ for(let i=0;i<5;i++){const c=new THREE.Mesh(new THREE.DodecahedronGeometry(.32),lf);c.position.set(-1+i*.5,1.8,0);g.add(c);box(.04,.3,.04,0x2f8a3a,-.9+i*.5,1.25,.1,g)}
+ return g}
+function spawn(){
+  const z=-90,type=['log','branch','rock'][Math.floor(Math.random()*3)];
+  const n=type==='rock'?1+Math.floor(Math.random()*2):1+Math.floor(Math.random()*3);
+  const set=[0,1,2].sort(()=>Math.random()-.5).slice(0,n);
+  set.forEach(l=>{let m;
+    if(type==='log'){m=makeLog();m.position.set(LANES[l],.4,z)}
+    else if(type==='rock'){m=makeRock();m.position.set(LANES[l],.6,z)}
+    else{m=makeArch();m.position.set(LANES[l],0,z)}
+    scene.add(m);obs.push({m,type,x:LANES[l],hit:false})});
+  const free=[0,1,2].filter(l=>!set.includes(l));
+  if(Math.random()<.8){const l=free.length?free[Math.floor(Math.random()*free.length)]:1;
+    for(let k=0;k<5;k++){const c=makeFruit(k+(Math.random()*4|0));c.position.set(LANES[l],1.1,z-k*1.6+ (free.length?0:-8));scene.add(c);coins.push({m:c,x:LANES[l]})}}
+}
+function reset(){clearAll();shieldT=0;magnetT=0;near=0;speed=14;dist=0;fruit=0;lane=1;px=0;py=0;vy=0;slide=0;gap=MAXGAP;hitCool=0;spawnD=0;shake=0}
+function start(){reset();state='play';$('ov').style.display='none';$('pb').style.display='block';$('pw').style.display='flex';pwUI()}
+function over(){state='over';best=Math.max(best,Math.floor(dist));bankRun();
+  $('t').textContent='Sheru Bhai caught you!';$('m').innerHTML='You ran <b>'+Math.floor(dist)+' m</b> and picked '+fruit+' fruit.<br>Best run: '+best+' m';
+  $('go').textContent='Run again';showMenu()}
+// ---- Save data, store, powers, menu ----
+let D={bank:60,owned:['kid'],eq:'kid',inv:{shield:0,magnet:0,roar:0}};
+try{const s=JSON.parse(localStorage.getItem('lionrun1'));if(s&&s.owned&&s.inv)D=s}catch(e){}
+const save=()=>{try{localStorage.setItem('lionrun1',JSON.stringify(D))}catch(e){}};
+const OUT=[
+{id:'kid',name:'Forest Kid',price:0,d:'The classic orange shirt',shirt:0xe8702a,pants:0x2f4f8f,hair:0x2b1b12},
+{id:'exp',name:'Jungle Explorer',price:60,d:'Green shirt and a safari hat',shirt:0x6b8e23,pants:0x8b6b43,hair:0x2b1b12,hat:0xc8a45a},
+{id:'prince',name:'Royal Prince',price:120,d:'Purple tunic, gold crown, red cape',shirt:0x6a2fb0,pants:0xf0d060,hair:0x5a3a1c,hat:0xffc21a,cape:0xb0123a},
+{id:'hero',name:'Super Hero',price:200,d:'Blue suit with a flying cape',shirt:0x1d6fe0,pants:0xd62828,hair:0x111111,cape:0xd62828},
+{id:'ninja',name:'Night Ninja',price:300,d:'All black with a headband',shirt:0x1c1c24,pants:0x1c1c24,hair:0x1c1c24,hat:0xd62828}];
+const POW=[
+{k:'shield',n:'Shield',price:30,key:1,d:'Blocks every hit for 8 seconds'},
+{k:'magnet',n:'Coin Magnet',price:40,key:2,d:'Pulls fruit to you for 10 seconds'},
+{k:'roar',n:'Lion Scare',price:50,key:3,d:'Sends the lion back to a safe distance'}];
+function applyOutfit(){const o=OUT.find(x=>x.id===D.eq)||OUT[0];torso.material.color.setHex(o.shirt);hairParts.forEach(h=>h.material.color.setHex(o.hair));sleeves.forEach(s=>s.material.color.setHex(o.shirt));pack.visible=!o.cape;legs.forEach(l=>l.children[0].material.color.setHex(o.pants));hat.visible=!!o.hat;if(o.hat)hat.material.color.setHex(o.hat);cape.visible=!!o.cape;if(o.cape)cape.material.color.setHex(o.cape)}
+function bankRun(){D.bank+=fruit;D.best=Math.max(D.best||0,Math.floor(dist));save()}
+const HOME='Sheru Bhai, the lion lawyer in a black court suit, is chasing the boy. Run!';
+function menuText(t,m,g){$('t').textContent=t;$('m').innerHTML=m;$('go').textContent=g}
+const TIPS=['Tip: slide under low branches, jump over logs and rocks.','Tip: the Coin Magnet pulls fruit from every lane.','Tip: Lion Scare sends Sheru Bhai far away at once.','Tip: after one hit, stay clean until he leaves.','Tip: a new outfit makes the boy look great.'];
+function showMenu(){$('bk').textContent=TIPS[Math.random()*TIPS.length|0];$('how').style.display='none';$('db').textContent=D.daily===new Date().toDateString()?'Daily reward (claimed)':'Daily reward: +25 coins';$('ov').style.display='flex';$('sv').style.display='none';$('pzv').style.display='none';$('pb').style.display='none';$('pw').style.display='none';['sb','xb','db','hb'].forEach(i=>$(i).style.display='block');$('chips').innerHTML='<span>Coins '+D.bank+'</span><span>Best '+(D.best||0)+' m</span><span>'+(OUT.find(x=>x.id===D.eq)||OUT[0]).name+'</span>'}
+function pause(){if(state!=='play')return;state='pause';$('pzv').style.display='flex'}
+function resume(){if(state!=='pause')return;state='play';$('pzv').style.display='none'}
+function pwUI(){POW.forEach((p,i)=>{const b=$('p'+(i+1));b.textContent=p.n+' x'+D.inv[p.k]+' ['+p.key+']';b.disabled=!D.inv[p.k]})}
+function usePow(i){if(state!=='play')return;const p=POW[i];if(!D.inv[p.k])return;D.inv[p.k]--;save();if(p.k==='shield')shieldT=8;if(p.k==='magnet')magnetT=10;if(p.k==='roar'){near=0;gap=MAXGAP;shake=.5}pwUI()}
+let tab='o',msg='';
+function renderStore(){
+ const h=['<h2>Store</h2><div style="font-size:20px">Coins: '+D.bank+'</div><p style="margin:4px 0;min-height:1.3em;color:var(--accent)">'+msg+'</p><div class="tabs"><button data-t="o" class="'+(tab==='o'?'on':'')+'">Outfits</button><button data-t="p" class="'+(tab==='p'?'on':'')+'">Powers</button></div>'];
+ if(tab==='o')OUT.forEach(o=>{const own=D.owned.includes(o.id),eq=D.eq===o.id;h.push('<div class="row"><div class="sw" style="background:#'+o.shirt.toString(16).padStart(6,'0')+'"></div><div><b>'+o.name+'</b><small>'+o.d+'</small></div><button data-o="'+o.id+'"'+(eq?' disabled':'')+'>'+(eq?'Wearing':own?'Wear':'Buy '+o.price)+'</button></div>')});
+ else POW.forEach(p=>h.push('<div class="row"><div><b>'+p.n+'</b> (you have '+D.inv[p.k]+')<small>'+p.d+'</small></div><button data-p="'+p.k+'">Buy '+p.price+'</button></div>'));
+ h.push('<button id="sx" class="wide">Back</button>');$('store').innerHTML=h.join('')}
+$('store').onclick=e=>{const b=e.target.closest('button');if(!b)return;msg='';
+ if(b.dataset.t)tab=b.dataset.t;
+ else if(b.dataset.o){const o=OUT.find(x=>x.id===b.dataset.o);if(!D.owned.includes(o.id)){if(D.bank<o.price){msg='Not enough coins yet. Go run!';renderStore();return}D.bank-=o.price;D.owned.push(o.id)}D.eq=o.id;applyOutfit();msg='Looking good!'}
+ else if(b.dataset.p){const p=POW.find(x=>x.k===b.dataset.p);if(D.bank<p.price){msg='Not enough coins yet. Go run!';renderStore();return}D.bank-=p.price;D.inv[p.k]++;msg=p.n+' added. Use it during a run.'}
+ else if(b.id==='sx'){$('sv').style.display='none';showMenu();return}
+ save();renderStore()};
+$('go').onclick=start;$('pb').onclick=pause;$('rs').onclick=resume;
+$('qm').onclick=()=>{bankRun();state='ready';menuText('Lion Run',HOME,'Play');showMenu()};
+$('sb').onclick=()=>{$('ov').style.display='none';$('sv').style.display='flex';msg='';renderStore()};
+$('xb').onclick=()=>{menuText('Thanks for playing!','Close this tab to exit. The lion will be waiting for you!','Back to game');['sb','xb','db','hb'].forEach(i=>$(i).style.display='none')};
+['p1','p2','p3'].forEach((id,i)=>$(id).onclick=()=>usePow(i));
+$('hb').onclick=()=>{const h=$('how');h.style.display=h.style.display==='none'?'block':'none'};
+$('db').onclick=()=>{const d=new Date().toDateString();if(D.daily===d){$('bk').textContent='Already claimed today. Come back tomorrow!';return}D.daily=d;D.bank+=25;save();showMenu();$('bk').textContent='+25 coins claimed. See you tomorrow!'};
+best=D.best||0;applyOutfit();showMenu();
+
+// Input
+function act(a){if(state!=='play')return;
+  if(a==='L'&&lane>0)lane--;if(a==='R'&&lane<2)lane++;
+  if(a==='U'&&py<=.01){vy=11;slide=0}
+  if(a==='D'){slide=.7;if(py>.01)vy=-14}}
+addEventListener('keydown',e=>{const k=e.key;if(k==='p'||k==='P'||k==='Escape'){state==='pause'?resume():pause();return}if(k==='1'||k==='2'||k==='3'){usePow(+k-1);return}
+  if(k==='ArrowLeft'||k==='a'||k==='A')act('L');else if(k==='ArrowRight'||k==='d'||k==='D')act('R');
+  else if(k==='ArrowUp'||k==='w'||k==='W'||k===' ')act('U');else if(k==='ArrowDown'||k==='s'||k==='S')act('D');
+  if((k===' '||k==='Enter')&&(state==='ready'||state==='over')&&$('ov').style.display==='flex'&&document.activeElement.tagName!=='BUTTON')start()});
+let sx=0,sy=0;
+addEventListener('touchstart',e=>{sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true});
+addEventListener('touchend',e=>{const dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy;
+  if(Math.max(Math.abs(dx),Math.abs(dy))<25)return;
+  if(Math.abs(dx)>Math.abs(dy))act(dx>0?'R':'L');else act(dy<0?'U':'D')},{passive:true});
+
+function hit(){if(hitCool>0||shieldT>0)return;hitCool=1.3;shake=.5;if(near>0){gap=.5;over();return}near=6;speed=Math.max(11,speed*.85)}
+
+const clock=new THREE.Clock();
+function loop(){requestAnimationFrame(loop);
+  const dt=Math.min(clock.getDelta(),.05);if(state==='pause'){ren.render(scene,cam);return}t+=dt;
+  const playing=state==='play',v=playing?speed:6,dz=v*dt;
+  if(playing){
+    speed=Math.min(34,speed+.3*dt);dist+=dz;spawnD+=dz;
+    if(spawnD>Math.max(10,22-speed*.4)){spawnD=0;spawn()}
+    px+=(LANES[lane]-px)*Math.min(1,dt*14);
+    if(py>0||vy>0){vy-=30*dt;py+=vy*dt;if(py<=0){py=0;vy=0}}
+    if(slide>0&&py===0)slide-=dt;else if(py>0)slide=0;
+    hitCool-=dt;shieldT-=dt;magnetT-=dt;near=Math.max(0,near-dt);gap+=((near>0?2.2:MAXGAP)-gap)*Math.min(1,dt*(near>0?6:1.2));
+    for(const o of obs){o.m.position.z+=dz;
+      if(!o.hit&&Math.abs(o.m.position.z)<.7&&Math.abs(o.x-px)<1.1){
+        const bad=o.type==='log'?py<.85:o.type==='rock'?py<1.3:slide<=0;
+        if(bad){o.hit=true;hit()}}}
+    for(let i=coins.length-1;i>=0;i--){const c=coins[i];c.m.position.z+=dz;c.m.rotation.y+=dt*4;if(magnetT>0&&c.m.position.z>-22){const k=Math.min(1,dt*7);c.m.position.x+=(px-c.m.position.x)*k;c.m.position.y+=(py+.9-c.m.position.y)*k}
+      if(Math.abs(c.m.position.z)<.8&&Math.abs(c.m.position.x-px)<1&&Math.abs(c.m.position.y-(py+.9))<1.3){scene.remove(c.m);coins.splice(i,1);fruit++}}
+    
+  }else{for(const o of obs)o.m.position.z+=dz;for(const c of coins)c.m.position.z+=dz}
+  for(let i=obs.length-1;i>=0;i--)if(obs[i].m.position.z>12){scene.remove(obs[i].m);obs.splice(i,1)}
+  for(let i=coins.length-1;i>=0;i--)if(coins[i].m.position.z>12){scene.remove(coins[i].m);coins.splice(i,1)}
+  segs.forEach(s=>{s.position.z+=dz;if(s.position.z>SEG+10)s.position.z-=SEG*6});
+  trees.forEach(g=>{g.position.z+=dz;if(g.position.z>12){g.position.z-=TR;g.position.x=(g.position.x>0?1:-1)*rnd(5.5,16)}});
+  // characters
+  const ph=t*v*.9;
+  boy.position.set(px,py,0);shield.visible=shieldT>0&&state==='play';bsh.position.y=.03-py;body.scale.y=slide>0?.55:1;
+  boy.visible=!(hitCool>0&&Math.floor(t*16)%2);
+  legs[0].rotation.x=Math.sin(ph)*.9;legs[1].rotation.x=-Math.sin(ph)*.9;
+  arms[0].rotation.x=-Math.sin(ph)*.8;arms[1].rotation.x=Math.sin(ph)*.8;
+  lion.position.z+=((playing||state==='over'?gap:2.6)-lion.position.z)*Math.min(1,dt*6);
+  lion.position.x+=(px-lion.position.x)*Math.min(1,dt*5);
+  lion.position.y=Math.abs(Math.sin(t*11))*.18;
+  lLegs.forEach((l,i)=>l.rotation.x=Math.sin(t*11+(i%2?Math.PI:0))*1.0);lArms.forEach((a,i)=>a.rotation.x=state==='over'?-1.4:-Math.sin(t*11+(i%2?Math.PI:0))*.9);
+  tailH.rotation.x=.5+Math.sin(t*7)*.3;
+  shake=Math.max(0,shake-dt);
+  if(state==='ready'){cam.position.set(5.5,2,3.6);cam.lookAt(0,1.2,3.6)}
+  else if(state==='over'){cam.position.lerp(new THREE.Vector3(2.6,2.2,-4.2),dt*2.5);cam.lookAt(0,1.6,.8)}
+  else{cam.position.set(px*.5+(Math.random()-.5)*shake*.5,3.9+py*.3,9.5);cam.lookAt(px*.3,1.2,-9)}
+  // HUD
+  $('score').textContent=Math.floor(dist)+' m';$('fruit').textContent=(state==='play'||state==='pause')?'Coins '+fruit:'Bank '+D.bank;
+  const danger=1-(gap-1)/(MAXGAP-1);$('fill').style.width=Math.max(0,Math.min(1,danger))*100+'%';
+  $('fill').style.background=danger>.6?'#e8452a':danger>.3?'#f2b01e':'#6bd35b';
+  ren.render(scene,cam);
+}
+loop();
+</script>
+</body>
+</html>
